@@ -1,0 +1,25 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+      http:
+        endpoint: 0.0.0.0:4318
+
+
+processors:
+  batch:
+  timestampprocessor:
+    sourcetype_attribute: "app.log"
+    sourcetypes_config_path: "/etc/otelcol/sourcetypes.yaml"
+
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [batch, timestampprocessor]
+      exporters: [debug]

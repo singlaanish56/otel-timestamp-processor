@@ -1,0 +1,125 @@
+package timestampprocessor
+
+import (
+	"context"
+	"time"
+
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/consumer"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/collector/processor"
+	"go.uber.org/zap"
+)
+
+type timestampProcessor struct{
+	logger *zap.Logger
+	config *Config
+	compiledPatterns map[string][]compiledPattern
+	sourcetypeAttribute string
+}
+
+func newTimestampProcessor(set processor.Settings, cfg *Config) (*timestampProcessor, error){
+	return &timestampProcessor{
+		logger : set.Logger,
+		config: cfg,
+		sourcetypeAttribute: cfg.SourcetypeAttribute,
+	}, nil
+}
+
+func (p *timestampProcessor) Start(ctx context.Context, host component.Host) error{
+	p.logger.Info("Starting the timestamp processor")
+
+	patterns, err := loadAndCompilePatterns(p.config.SourcetypesConfigPath)
+	if err != nil{
+		p.logger.Error("Failed to load and compile the sourcetypes yaml", zap.Error(err))
+		return err
+	}
+
+	p.compiledPatterns = patterns
+	p.logger.Info("Successfully loaded sourcetypes patterns", zap.Int("sourcetype_count", len(patterns)))
+
+	return nil
+}
+
+func (p *timestampProcessor) Shutdown(ctx context.Context) error{
+	p.logger.Info("Stopping the timestamp processor")
+	return nil
+}
+
+func (p *timestampProcessor) Capabilities() consumer.Capabilities{
+	return consumer.Capabilities{MutatesData: true}
+}
+
+func (p *timestampProcessor) processLogs(ctx context.Context, ld plog.Logs) (plog.Logs, error){
+	resourceLogs := ld.ResourceLogs()
+
+	for i:=0; i< resourceLogs.Len();i++{
+		scopeLogs := resourceLogs.At(i).ScopeLogs()
+		for j:=0;j<scopeLogs.Len();j++{
+			logRecords := scopeLogs.At(i).LogRecords()
+			for k:=0;k<logRecords.Len();k++{
+				p.parseTimestamp(logRecords.At(i))
+			}
+		}
+	}
+
+	return ld, nil
+}
+
+func (p *timestampProcessor) parseTimestamp(lr plog.LogRecord) {
+
+	sourceTypeValue,  ok := lr.Attributes().Get(p.sourcetypeAttribute)
+	if !ok || sourceTypeValue.Str() == ""{
+		return 
+	}
+
+	sourcetype := sourceTypeValue.Str()
+	
+	patterns, ok := p.compiledPatterns[sourcetype]
+	if !ok{
+		return 
+	}
+
+	logBody := lr.Body().Str()
+	if logBody == ""{
+		return
+	}
+
+	for _, pattern := range patterns{
+		matches := pattern.regex.FindStringSubmatch(logBody)
+		if matches ==nil{
+			continue
+		}
+
+		timeStr := ""
+		for i, name := range pattern.regex.SubexpNames(){
+			if name=="time" && i<len(matches){
+				timeStr = matches[i]
+				break;
+			}
+		}
+
+		if timeStr == ""{
+			p.logger.Debug("Regex matched but time capture group not found or empty",
+			zap.String("sourcetype", sourcetype),
+			zap.String("regex", pattern.regex.String()))
+
+			continue
+		}
+
+		t, err := time.Parse(pattern.layout, timeStr)
+
+		if err != nil{
+			p.logger.Debug("Failed to parse extraced timestamp",
+			zap.String("sourcetype", sourcetype),
+			zap.String("time_string", timeStr),
+			zap.String("layout", pattern.layout),
+			zap.Error(err))
+			continue	
+		}
+
+		lr.SetObservedTimestamp(pcommon.NewTimestampFromTime(t))
+		return
+	}
+}
