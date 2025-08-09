@@ -9,7 +9,7 @@ receivers:
 processors:
   batch:
   timestampprocessor:
-    sourcetype_attribute: "app.log"
+    sourcetype_attribute: "sourcetype"
     sourcetypes_config_path: "/etc/otelcol/sourcetypes.yaml"
 
 

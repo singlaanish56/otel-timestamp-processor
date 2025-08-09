@@ -71,6 +71,7 @@ func loadAndCompilePatterns(path string) (map[string][]compiledPattern, error){
 				return nil, errors.New("regex for the sourcetype "+ st +": "+"didn't capture the time"+err.Error())
 			}
 
+
 			patterns = append(patterns, compiledPattern{regex: re, layout: p.Layout})
 		}
 
