@@ -1,0 +1,39 @@
+apache:
+  patterns:
+    - regex: '(?P<time>\d{2}/\w{3}/\d{4}:\d{2}:\d{2}:\d{2})'
+      layout: '02/Jan/2006:15:04:05'
+
+nginx:
+  patterns:
+    - regex: '\[(?P<time>\d{2}/\w{3}/\d{4}:\d{2}:\d{2}:\d{2})'
+      layout: '02/Jan/2006:15:04:05'
+
+nginx.log:
+  patterns:
+    - regex: '^(?P<ip>[^ ]+) - - \[(?P<time>[^\]]+)\]'
+      layout: '02/Jan/2006:15:04:05 -0700'
+
+app.log:
+  patterns:
+    - regex: '^(?P<time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3}Z) - '
+      layout: '2006-01-02T15:04:05.000Z'
+
+custom_json:
+  patterns:
+    - regex: '"timestamp":"(?P<time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)"'
+      layout: '2006-01-02T15:04:05Z'
+
+syslog:
+  patterns:
+    - regex: '(?P<time>[A-Z][a-z]{2}\s+\d{1,2}\s\d{2}:\d{2}:\d{2}\s\d{4})'
+      layout: 'Jan 2 15:04:05 2006'
+
+custom_app:
+  patterns:
+    - regex: 'timestamp=(?P<time>\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}.\d{3})'
+      layout: '2006-01-02 15:04:05.000'
+
+mongodb:
+  patterns:
+    - regex: '"t":\{"date":"(?P<time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3})"'
+      layout: '2006-01-02T15:04:05.000'
